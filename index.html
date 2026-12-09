@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CharacterBOX</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: sans-serif;
+            background: #f7f7f7;
+            color: #333;
+        }
+
+        header {
+            background: #ffffff;
+            padding: 18px 20px;
+            border-bottom: 1px solid #ddd;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 24px;
+        }
+
+        main {
+            max-width: 700px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .search-area {
+            margin-bottom: 20px;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            outline: none;
+        }
+
+        .search-box:focus {
+            border-color: #888;
+        }
+
+        .button {
+            border: none;
+            border-radius: 8px;
+            padding: 11px 18px;
+            font-size: 15px;
+            cursor: pointer;
+            background: #555;
+            color: white;
+        }
+
+        .button:hover {
+            opacity: 0.85;
+        }
+
+       .add-button {
+    width: 100%;
+    margin-bottom: 20px;
+    font-size: 16px;
+    background: #ff6680;
+}
+
+        .character-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .character-card {
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 16px;
+        }
+
+        .character-card h2 {
+            margin: 0 0 10px;
+            font-size: 19px;
+        }
+
+        .profile-preview {
+            white-space: pre-wrap;
+            line-height: 1.6;
+            color: #555;
+            max-height: 100px;
+            overflow: hidden;
+        }
+
+        .card-buttons {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+        }
+
+       .edit-button {
+    background: #527acc;
+}
+
+.delete-button {
+    background: #99bbff;
+}
+
+        .screen {
+            display: none;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 7px;
+            font-weight: bold;
+        }
+
+        .text-input,
+        .profile-input {
+            width: 100%;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 16px;
+            font-family: inherit;
+            background: white;
+            outline: none;
+        }
+
+        .text-input:focus,
+        .profile-input:focus {
+            border-color: #888;
+        }
+
+        .profile-input {
+            min-height: 260px;
+            resize: vertical;
+            line-height: 1.6;
+        }
+
+        .form-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+       .save-button {
+    flex: 1;
+    background: #1f2533;
+}
+
+.back-button {
+    background: #999999;
+}
+
+        .empty-message {
+            text-align: center;
+            color: #888;
+            padding: 40px 10px;
+        }
+
+        .character-count {
+            text-align: right;
+            color: #888;
+            font-size: 13px;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <h1>CharacterBOX</h1>
+</header>
+
+<main>
+
+    <!-- キャラクター一覧画面 -->
+    <section id="listScreen" class="screen active">
+
+        <div class="search-area">
+            <input
+                id="searchInput"
+                class="search-box"
+                type="text"
+                placeholder="キャラクターを検索"
+                oninput="displayCharacters()"
+            >
+        </div>
+
+        <button class="button add-button" onclick="showAddScreen()">
+            ＋ キャラクターを追加
+        </button>
+
+        <div id="characterList" class="character-list"></div>
+
+    </section>
+
+
+    <!-- キャラクター作成・編集画面 -->
+    <section id="formScreen" class="screen">
+
+        <h2 id="formTitle">キャラクターを追加</h2>
+
+        <div class="form-group">
+            <label for="nameInput">名前</label>
+
+            <input
+                id="nameInput"
+                class="text-input"
+                type="text"
+                maxlength="100"
+                placeholder="キャラクター名"
+            >
+        </div>
+
+        <div class="form-group">
+            <label for="profileInput">プロフィール</label>
+
+            <textarea
+                id="profileInput"
+                class="profile-input"
+                maxlength="1000"
+                placeholder="キャラクターのプロフィール"
+                oninput="updateCharacterCount()"
+            ></textarea>
+
+            <div id="characterCount" class="character-count">
+                0 / 1000
+            </div>
+        </div>
+
+        <div class="form-buttons">
+
+            <button
+                class="button back-button"
+                onclick="showListScreen()"
+            >
+                戻る
+            </button>
+
+            <button
+                class="button save-button"
+                onclick="saveCharacter()"
+            >
+                保存
+            </button>
+
+        </div>
+
+    </section>
+
+</main>
+
+
+<script>
+    let characters = [];
+    let editingId = null;
+
+
+    // ------------------------------
+    // データの読み込み
+    // ------------------------------
+
+    function loadCharacters() {
+        const savedData = localStorage.getItem("characterBoxCharacters");
+
+        if (savedData) {
+            characters = JSON.parse(savedData);
+        } else {
+            characters = [];
+        }
+
+        displayCharacters();
+    }
+
+
+    // ------------------------------
+    // データの保存
+    // ------------------------------
+
+    function saveCharacters() {
+        localStorage.setItem(
+            "characterBoxCharacters",
+            JSON.stringify(characters)
+        );
+    }
+
+
+    // ------------------------------
+    // キャラクター一覧表示
+    // ------------------------------
+
+    function displayCharacters() {
+
+        const list = document.getElementById("characterList");
+        const searchText =
+            document.getElementById("searchInput").value
+                .trim()
+                .toLowerCase();
+
+        list.innerHTML = "";
+
+        const filteredCharacters = characters.filter(character => {
+
+            return (
+                character.name.toLowerCase().includes(searchText) ||
+                character.profile.toLowerCase().includes(searchText)
+            );
+
+        });
+
+
+        if (filteredCharacters.length === 0) {
+
+            const message = document.createElement("div");
+            message.className = "empty-message";
+
+            if (characters.length === 0) {
+                message.textContent =
+                    "まだキャラクターが登録されていません。";
+            } else {
+                message.textContent =
+                    "該当するキャラクターがありません。";
+            }
+
+            list.appendChild(message);
+
+            return;
+        }
+
+
+        filteredCharacters.forEach(character => {
+
+            const card = document.createElement("div");
+            card.className = "character-card";
+
+
+            const title = document.createElement("h2");
+            title.textContent = character.name;
+
+
+            const profile = document.createElement("div");
+            profile.className = "profile-preview";
+            profile.textContent = character.profile;
+
+
+            const buttons = document.createElement("div");
+            buttons.className = "card-buttons";
+
+
+            const editButton = document.createElement("button");
+            editButton.className = "button edit-button";
+            editButton.textContent = "編集";
+
+            editButton.onclick = function() {
+                showEditScreen(character.id);
+            };
+
+
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "button delete-button";
+            deleteButton.textContent = "削除";
+
+            deleteButton.onclick = function() {
+                deleteCharacter(character.id);
+            };
+
+
+            buttons.appendChild(editButton);
+            buttons.appendChild(deleteButton);
+
+            card.appendChild(title);
+            card.appendChild(profile);
+            card.appendChild(buttons);
+
+            list.appendChild(card);
+        });
+    }
+
+
+    // ------------------------------
+    // 追加画面
+    // ------------------------------
+
+    function showAddScreen() {
+
+        editingId = null;
+
+        document.getElementById("formTitle").textContent =
+            "キャラクターを追加";
+
+        document.getElementById("nameInput").value = "";
+        document.getElementById("profileInput").value = "";
+
+        updateCharacterCount();
+
+        showFormScreen();
+    }
+
+
+    // ------------------------------
+    // 編集画面
+    // ------------------------------
+
+    function showEditScreen(id) {
+
+        const character = characters.find(
+            character => character.id === id
+        );
+
+        if (!character) {
+            return;
+        }
+
+        editingId = id;
+
+        document.getElementById("formTitle").textContent =
+            "キャラクターを編集";
+
+        document.getElementById("nameInput").value =
+            character.name;
+
+        document.getElementById("profileInput").value =
+            character.profile;
+
+        updateCharacterCount();
+
+        showFormScreen();
+    }
+
+
+    // ------------------------------
+    // 保存
+    // ------------------------------
+
+    function saveCharacter() {
+
+        const name =
+            document.getElementById("nameInput").value.trim();
+
+        const profile =
+            document.getElementById("profileInput").value;
+
+
+        if (name === "") {
+
+            alert("名前を入力してください。");
+            return;
+        }
+
+
+        if (editingId === null) {
+
+            const newCharacter = {
+
+                id: Date.now(),
+
+                name: name,
+
+                profile: profile
+
+            };
+
+            characters.push(newCharacter);
+
+        } else {
+
+            const character = characters.find(
+                character => character.id === editingId
+            );
+
+            if (character) {
+
+                character.name = name;
+                character.profile = profile;
+
+            }
+        }
+
+
+        saveCharacters();
+
+        showListScreen();
+    }
+
+
+    // ------------------------------
+    // 削除
+    // ------------------------------
+
+    function deleteCharacter(id) {
+
+        const character = characters.find(
+            character => character.id === id
+        );
+
+        if (!character) {
+            return;
+        }
+
+
+        const confirmed =
+            confirm(
+                "「" +
+                character.name +
+                "」を削除しますか？"
+            );
+
+
+        if (!confirmed) {
+            return;
+        }
+
+
+        characters = characters.filter(
+            character => character.id !== id
+        );
+
+
+        saveCharacters();
+
+        displayCharacters();
+    }
+
+
+    // ------------------------------
+    // 画面切り替え
+    // ------------------------------
+
+    function showFormScreen() {
+
+        document.getElementById("listScreen")
+            .classList.remove("active");
+
+        document.getElementById("formScreen")
+            .classList.add("active");
+
+        window.scrollTo(0, 0);
+    }
+
+
+    function showListScreen() {
+
+        document.getElementById("formScreen")
+            .classList.remove("active");
+
+        document.getElementById("listScreen")
+            .classList.add("active");
+
+        displayCharacters();
+
+        window.scrollTo(0, 0);
+    }
+
+
+    // ------------------------------
+    // 文字数表示
+    // ------------------------------
+
+    function updateCharacterCount() {
+
+        const profile =
+            document.getElementById("profileInput").value;
+
+        document.getElementById("characterCount")
+            .textContent =
+                profile.length + " / 1000";
+    }
+
+
+    // ------------------------------
+    // 起動
+    // ------------------------------
+
+    loadCharacters();
+
+</script>
+
+</body>
+</html>
